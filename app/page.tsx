@@ -131,7 +131,7 @@ export default function Home() {
               <div className="contact-copy">
                 <Heading chapter={7} />
                 <p><ScrambleText text={site.contactIntro} /></p>
-                <a href={site.contactUrl} className="text-link" target="_blank" rel="noreferrer">Contact Aero</a>
+                <a href="mailto:info@aerotechnology.in" className="text-link">Contact Aero</a>
                 <p className="location mono">Based in {site.location}</p>
               </div>
               <EnquiryForm />
