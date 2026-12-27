@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clipboard, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { budgets, projectTypes, site, timelines } from "./content";
 
@@ -41,40 +41,33 @@ export function Header() {
 }
 
 export function EnquiryForm() {
-  const [brief, setBrief] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [copiedError, setCopiedError] = useState(false);
-  const briefField = useRef<HTMLTextAreaElement>(null);
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const form = useRef<HTMLFormElement>(null);
 
-  function prepare(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const lines = Array.from(fields.entries()).flatMap(([label, value]) => {
-      const text = String(value).trim();
-      return text ? [label + ": " + text] : [];
-    });
-    setBrief(lines.join("\n"));
-    setCopied(false);
-    setCopiedError(false);
-    requestAnimationFrame(() => briefField.current?.focus());
-  }
-
-  async function copy() {
+    if (state === "sending") return;
+    setState("sending");
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      await navigator.clipboard.writeText(brief);
-      setCopied(true);
-      setCopiedError(false);
+      const response = await fetch("/api/enquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+      if (!response.ok) throw new Error("Enquiry could not be sent");
+      form.current?.reset();
+      setState("sent");
     } catch {
-      briefField.current?.focus();
-      briefField.current?.select();
-      setCopiedError(true);
+      setState("error");
     }
   }
 
   return (
     <div className="enquiry">
       <div className="form-header"><h3>Your project brief</h3><span className="mono">* Required</span></div>
-      <form method="post" onSubmit={prepare}>
+      <form ref={form} onSubmit={submit}>
+        <div className="sr-only" aria-hidden="true"><label>Leave this blank<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
         <div className="form-grid">
           <label>Name *<input name="Name" required minLength={2} maxLength={100} autoComplete="name" placeholder="Your name" /></label>
           <label>Email *<input name="Email" type="email" required maxLength={200} autoComplete="email" placeholder="you@example.com" /></label>
@@ -102,21 +95,13 @@ export function EnquiryForm() {
             <textarea name="Message" rows={4} minLength={20} maxLength={3000} required placeholder="Tell us what you want to build or improve (20 characters or more)." />
           </label>
         </div>
-        <button className="button button-light" type="submit">Prepare Enquiry</button>
+        <button className="button button-light" type="submit" disabled={state === "sending"}>
+          {state === "sending" ? "Sending…" : "Send enquiry"}
+        </button>
       </form>
-      {brief && (
-        <div className="brief-result">
-          <label htmlFor="ready-brief">Copy your brief and submit it through Aero’s enquiry form.</label>
-          <textarea ref={briefField} id="ready-brief" readOnly rows={5} value={brief} />
-          <div className="button-row">
-            <button className="button button-outline button-small" type="button" onClick={copy}>
-              {copied ? <Check size={16} /> : <Clipboard size={16} />}{copied ? "Copied" : "Copy brief"}
-            </button>
-            <a className="button button-outline button-small" href={site.contactUrl} target="_blank" rel="noreferrer">Open Aero enquiry form</a>
-          </div>
-          <p role="status" className="form-status">{copied ? "Your brief was copied." : copiedError ? "Use your device’s copy command to copy the selected text." : ""}</p>
-        </div>
-      )}
+      <p role="status" className="form-status" style={{ marginTop: 14 }}>
+        {state === "sent" ? "Thanks. Your enquiry has been sent to Aero." : state === "error" ? "Your enquiry could not be sent. Please try again." : ""}
+      </p>
     </div>
   );
 }
